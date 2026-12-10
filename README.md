@@ -30,3 +30,16 @@ cd SoftBodySim && python main.py
 ```
 
 Controls are listed at the top of each `main.py`.
+
+## Solvers
+
+PhysSim implements four time integrators, one file each in [`PhysSim/physsim/solvers/`](PhysSim/physsim/solvers):
+
+| Solver | Code |
+|---|---|
+| Explicit Euler | [`explicit_euler.py`](PhysSim/physsim/solvers/explicit_euler.py) |
+| RK4 | [`explicit_rk4.py`](PhysSim/physsim/solvers/explicit_rk4.py) |
+| PBD | [`pbd.py`](PhysSim/physsim/solvers/pbd.py) |
+| XPBD | [`xpbd.py`](PhysSim/physsim/solvers/xpbd.py) |
+
+See the [lab notes](Docs/Notes.md) for the derivations and pseudocode.
