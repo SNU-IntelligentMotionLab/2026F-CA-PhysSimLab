@@ -156,7 +156,7 @@ def solve_contacts(x, xprev, w, planes, mu_s, mu_k):
 def advance(x, v, w, xprev, edges, L, lam_e, tets, V0, lam_v,
             alpha_e, alpha_v, gvec, planes, mu_s, mu_k,
             drag_i, drag_t, alpha_drag, h, iters, count):
-    """`count` substeps of size h. alpha < 0 disables that constraint type; drag_i < 0: no drag."""
+    """`count` substeps of size h; drag_i < 0: no drag."""
     g = (gvec[0], gvec[1], gvec[2])
     target = (drag_t[0], drag_t[1], drag_t[2])
     lam_d = np.zeros(1)
@@ -170,10 +170,8 @@ def advance(x, v, w, xprev, edges, L, lam_e, tets, V0, lam_v,
         lam_v[:] = 0.0
         lam_d[0] = 0.0
         for _ in range(iters):
-            if alpha_e >= 0.0:
-                solve_edges(x, w, edges, L, lam_e, alpha_e / (h * h))
-            if alpha_v >= 0.0:
-                solve_tets(x, w, tets, V0, lam_v, alpha_v / (h * h))
+            solve_edges(x, w, edges, L, lam_e, alpha_e / (h * h))
+            solve_tets(x, w, tets, V0, lam_v, alpha_v / (h * h))
             if drag_i >= 0:
                 project_drag(x, w, drag_i, target, lam_d, alpha_drag / (h * h))
             solve_contacts(x, xprev, w, planes, mu_s, mu_k)

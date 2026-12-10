@@ -2,7 +2,7 @@
 Starts stretched by STRETCH with no gravity, so it oscillates about the rest length."""
 import numpy as np
 
-from physsim.mesh import Mesh
+from physsim.scenes.mesh import Mesh
 
 NAME = "Hanging spring"
 VIEW = "2d"

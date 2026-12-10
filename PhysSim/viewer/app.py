@@ -19,6 +19,7 @@ class App:
         self.res = res
         if not glfw.init():
             raise RuntimeError("glfw.init() failed")
+        glfw.window_hint(glfw.VISIBLE, glfw.FALSE)  # shown after numba warm-up
         self.window = glfw.create_window(W, H, "PhysSim", None, None)
         glfw.make_context_current(self.window)
         glfw.swap_interval(1)
@@ -37,7 +38,9 @@ class App:
         self.fps = 0.0
         self.step_ms = 0.0
         self.nsteps = 0
+        print("Compiling solvers with numba (first run only)...", flush=True)
         self.build()
+        glfw.show_window(self.window)
 
     @property
     def defaults(self):
@@ -93,8 +96,12 @@ class App:
     def _advance(self, count):
         self.sim.drag = (None if self.drag_idx is None
                          else (self.drag_idx, self.drag_target, DRAG_K))
-        self.sim.advance(self.method, DT / self.substeps, self.k, self.k_pbd, self.gravity,
+        k = float("inf") if self.method == 3 and self.rigid else self.k  # XPBD: alpha = 1/(k h^2) = 0
+        self.sim.advance(self.method, DT / self.substeps, k, self.k_pbd, self.gravity,
                          self.iters, count)
+        if self.sim.exploded:
+            print(f"Simulation exploded at t = {self.sim.t:.3f} s "
+                  f"({METHODS[self.method]}, h = {DT / self.substeps:.3g} s). Press Reset.", flush=True)
 
     def do_step(self):
         """Advance to the end of the current step (all remaining substeps).

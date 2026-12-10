@@ -8,6 +8,6 @@ DEFAULTS = dict(
     gravity=9.81,
     mu_s=0.6,            # static friction (floor and walls)
     mu_k=0.4,            # kinetic friction
-    use_edge=True, k_edge=200.0, rigid_edge=False,
-    use_vol=True, k_vol=200.0, rigid_vol=False,
+    k_edge=200.0, rigid_edge=False,
+    k_vol=200.0, rigid_vol=False,
 )

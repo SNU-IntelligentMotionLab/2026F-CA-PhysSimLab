@@ -33,6 +33,7 @@ class SoftBody:
         self.x[:, 1] += clearance - self.x[:, 1].min()
         self.v = np.zeros((self.N, 3))
         self.t = 0.0
+        self.exploded = False
 
     def throw(self, rng=np.random):
         """Random linear velocity (mostly upward) plus a random spin about the centroid."""
@@ -43,21 +44,23 @@ class SoftBody:
 
     def advance(self, h, count, p, drag=None):
         """p: dict with iters, gravity, mu_s, mu_k, and
-        alpha_edge / alpha_vol (None = constraint off, 0 = rigid)."""
-        al = lambda a: -1.0 if a is None else float(a)
+        alpha_edge / alpha_vol (0 = rigid)."""
         B = WALLS
         planes = np.array([[0, 1, 0, 0.0],
                            [1, 0, 0, -B], [-1, 0, 0, -B],
                            [0, 0, 1, -B], [0, 0, -1, -B]], float)
         di, dt, ad = (-1, np.zeros(3), 0.0) if drag is None else (drag[0], np.asarray(drag[1], float), drag[2])
         m = self.mesh
-        solver.advance(
-            self.x, self.v, self.w, self.xprev, m.edges, self.L, self.lam_e,
-            m.tets, self.V0, self.lam_v, al(p["alpha_edge"]), al(p["alpha_vol"]),
-            np.array([0.0, -p["gravity"], 0.0]), planes, p["mu_s"], p["mu_k"],
-            int(di), dt, float(ad), h, int(p["iters"]), int(count))
+        x0, v0 = self.x.copy(), self.v.copy()
+        with np.errstate(all="ignore"):
+            solver.advance(
+                self.x, self.v, self.w, self.xprev, m.edges, self.L, self.lam_e,
+                m.tets, self.V0, self.lam_v, float(p["alpha_edge"]), float(p["alpha_vol"]),
+                np.array([0.0, -p["gravity"], 0.0]), planes, p["mu_s"], p["mu_k"],
+                int(di), dt, float(ad), h, int(p["iters"]), int(count))
+            bad = not np.all(np.isfinite(self.x)) or np.abs(self.x).max() > 1e3
+        if bad:
+            self.x[:], self.v[:] = x0, v0
+            self.exploded = True
+            return
         self.t += h * count
-
-    @property
-    def exploded(self):
-        return not np.all(np.isfinite(self.x))

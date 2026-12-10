@@ -6,28 +6,25 @@ from viewer.config import DT, FPS
 
 LOG = imgui.SLIDER_FLAGS_LOGARITHMIC
 SLIDER_W = 150
-CHECK_X = 0      # x of the constraint checkboxes, set from the font in draw_panel
+CHECK_X = 0
 
 
 def constraint_row(app, key, label):
-    """[k slider] label  [on] [rigid]; rigid locks the slider and shows alpha = 0 in it."""
+    """[k slider] label  [rigid]; rigid locks the slider and shows alpha = 0 in it."""
     rigid = getattr(app, f"rigid_{key}")
     if rigid:
         imgui.internal.push_item_flag(imgui.internal.ITEM_DISABLED, True)
         imgui.push_style_var(imgui.STYLE_ALPHA, 0.5)
         imgui.push_style_color(imgui.COLOR_SLIDER_GRAB, 0, 0, 0, 0)
     fmt = "rigid, alpha = 0" if rigid else "%.3g"
-    _, k = imgui.slider_float(f"k {label}", getattr(app, f"k_{key}"), 1.0, 1e6, fmt, LOG)
+    _, k = imgui.slider_float(f"k {label}", getattr(app, f"k_{key}"), 10.0, 1e6, fmt, LOG)
     if rigid:
         imgui.pop_style_color()
         imgui.pop_style_var()
         imgui.internal.pop_item_flag()
     else:
-        setattr(app, f"k_{key}", max(k, 1e-3))
+        setattr(app, f"k_{key}", max(k, 10.0))
     imgui.same_line(CHECK_X)
-    _, on = imgui.checkbox(f"on##{key}", getattr(app, f"use_{key}"))
-    setattr(app, f"use_{key}", on)
-    imgui.same_line()
     _, r = imgui.checkbox(f"rigid##{key}", rigid)
     setattr(app, f"rigid_{key}", r)
 

@@ -19,6 +19,7 @@ class App:
     def __init__(self):
         if not glfw.init():
             raise RuntimeError("glfw.init() failed")
+        glfw.window_hint(glfw.VISIBLE, glfw.FALSE)  # shown after numba warm-up
         self.window = glfw.create_window(W, H, "SoftBodySim", None, None)
         glfw.make_context_current(self.window)
         glfw.swap_interval(1)
@@ -38,7 +39,9 @@ class App:
         self.step_ms = 0.0
         self.timeout_msg = ""
         self.nsteps = 0
+        print("Compiling solvers with numba (first run only)...", flush=True)
         self.build()
+        glfw.show_window(self.window)
 
     def build(self):
         self.sim = SoftBody(self.model)
@@ -67,8 +70,6 @@ class App:
 
     def params(self):
         def alpha(key):
-            if not getattr(self, f"use_{key}"):
-                return None
             return 0.0 if getattr(self, f"rigid_{key}") else 1.0 / getattr(self, f"k_{key}")
         return dict(iters=self.iters, gravity=self.gravity,
                     mu_s=self.mu_s, mu_k=self.mu_k,
@@ -84,6 +85,9 @@ class App:
         t0 = time.perf_counter()
         for s in range(self.substeps):
             self.sim.advance(h, 1, p, drag)
+            if self.sim.exploded:
+                print(f"Simulation exploded at t = {self.sim.t:.3f} s (h = {h:.3g} s). Press Reset.", flush=True)
+                break
             if time.perf_counter() - t0 > STEP_TIMEOUT and s < self.substeps - 1:
                 self.paused = True
                 self.timeout_msg = (f"timeout (> {STEP_TIMEOUT:g} s): paused at "

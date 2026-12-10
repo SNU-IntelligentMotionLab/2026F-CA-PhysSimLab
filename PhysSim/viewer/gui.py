@@ -9,6 +9,21 @@ LOG = imgui.SLIDER_FLAGS_LOGARITHMIC
 SLIDER_W = 150
 
 
+def begin_disabled(on):
+    """Grey out and lock the next widget; its format string shows why."""
+    if on:
+        imgui.internal.push_item_flag(imgui.internal.ITEM_DISABLED, True)
+        imgui.push_style_var(imgui.STYLE_ALPHA, 0.5)
+        imgui.push_style_color(imgui.COLOR_SLIDER_GRAB, 0, 0, 0, 0)
+
+
+def end_disabled(on):
+    if on:
+        imgui.pop_style_color()
+        imgui.pop_style_var()
+        imgui.internal.pop_item_flag()
+
+
 def draw_panel(app):
     imgui.new_frame()
     imgui.set_next_window_position(10, 10, imgui.ONCE)
@@ -57,10 +72,12 @@ def draw_panel(app):
     # parameters
     imgui.text_disabled(f"dt 1/{FPS} s   h {DT / max(1, app.substeps) * 1e3:.3f} ms")
     _, app.substeps = imgui.slider_int("substeps", app.substeps, 1, 5000, "%d", LOG)
-    if app.method >= 2:
-        _, app.iters = imgui.slider_int("iterations", app.iters, 1, 50)
-    else:
-        imgui.text_disabled("iterations: (X)PBD only")
+    off = app.method < 2
+    begin_disabled(off)
+    _, it = imgui.slider_int("iterations", app.iters, 1, 50, "(X)PBD only" if off else "%d")
+    end_disabled(off)
+    if not off:
+        app.iters = it
     app.substeps, app.iters = max(1, app.substeps), max(1, app.iters)
     if app.method == 2:
         lo, hi = app.scene.KPBD_RANGE
@@ -68,8 +85,16 @@ def draw_panel(app):
                                           LOG if app.scene.KPBD_LOG else 0)
         app.k_pbd = min(max(app.k_pbd, 0.0), 1.0)
     else:
-        _, app.k = imgui.slider_float("k [N/m]", app.k, *app.scene.K_RANGE, "%.4g", LOG)
-        app.k = max(app.k, 1e-3)
+        rigid = app.method == 3 and app.rigid
+        begin_disabled(rigid)
+        _, k = imgui.slider_float("k [N/m]", app.k, *app.scene.K_RANGE,
+                                  "rigid, alpha = 0" if rigid else "%.4g", LOG)
+        end_disabled(rigid)
+        if not rigid:
+            app.k = max(k, 1e-3)
+        if app.method == 3:
+            imgui.same_line()
+            _, app.rigid = imgui.checkbox("rigid", app.rigid)
     _, app.gravity = imgui.slider_float("gravity [m/s^2]", app.gravity, 0.0, 50.0, "%.2f")
     _, app.wire = imgui.checkbox("wireframe", app.wire)
     imgui.separator()

@@ -36,8 +36,12 @@ class MassSpringSim:
         if self.exploded or count <= 0:
             return
         gvec = np.array([0.0, -g, 0.0])
+        x0, v0 = self.x.copy(), self.v.copy()
         with np.errstate(all="ignore"):
             SOLVERS[method].advance(self, h, count, k=k, k_pbd=k_pbd, gvec=gvec, iters=iters)
-        self.t += h * count
-        if not np.all(np.isfinite(self.x)) or np.abs(self.x).max() > 1e3:
+            bad = not np.all(np.isfinite(self.x)) or np.abs(self.x).max() > 1e3
+        if bad:
+            self.x[:], self.v[:] = x0, v0
             self.exploded = True
+            return
+        self.t += h * count
