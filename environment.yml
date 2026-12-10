@@ -1,0 +1,13 @@
+name: physsimlab
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11      # pyimgui 2.0.0 has prebuilt wheels only up to 3.11
+  - numpy
+  - numba
+  - pyopengl
+  - pillow           # textures (SoftBodySim)
+  - pip
+  - pip:
+      - imgui[glfw]==2.0.0
+      - glfw
