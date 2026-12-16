@@ -11,15 +11,18 @@ Explicit / Implicit Euler · RK4 · PBD · XPBD, with demos in **PhysSim** and *
    - [Mass-spring model](#mass-spring-model) · [General form](#general-form) · [Constraints as energy](#constraints-as-energy)
    - [Implicit Euler as optimization](#implicit-euler-as-optimization) · [Exact implicit is hard](#exact-implicit-is-hard)
 3. [Position Based Dynamics (PBD)](#3-position-based-dynamics-pbd)
-   - [PBD idea](#pbd-idea) · [PBD on a mass-spring](#pbd-on-a-mass-spring) · [Common constraints](#common-constraints)
+   - [PBD idea](#pbd-idea) · [PBD on a mass-spring](#pbd-on-a-mass-spring) · [One substep on a 2D beam](#pbd-one-substep-on-a-2d-beam)
+   - [General form](#pbd-general-form) · [Common constraints](#common-constraints)
    - [Implementation](#implementation-pbd-solver) · [Demo: PBD on a 2D beam](#demo-pbd-on-a-2d-beam)
 4. [Extended PBD (XPBD)](#4-extended-pbd-xpbd)
-   - [XPBD idea](#xpbd-idea) · [XPBD on a mass-spring](#xpbd-on-a-mass-spring) · [One substep on a 3×3 grid](#one-substep-on-a-stretched-33-grid)
+   - [XPBD idea](#xpbd-idea) · [XPBD on a mass-spring](#xpbd-on-a-mass-spring) · [One substep on a 2D beam](#xpbd-one-substep-on-a-2d-beam)
    - [XPBD vs PBD](#xpbd-vs-pbd) · [General form](#xpbd-general-form)
    - [Implementation](#implementation-xpbd-solver) · [Demo: XPBD on a 2D beam](#demo-xpbd-on-a-2d-beam)
 5. [Application: XPBD with Various Constraints](#5-application-xpbd-with-various-constraints)
-6. [Summary](#6-summary)
-7. [References](#references)
+6. [Advanced Topics](#6-advanced-topics)
+   - [Advanced energy models](#advanced-energy-models) · [Advanced solvers](#advanced-solvers)
+7. [Summary](#7-summary)
+8. [References](#references)
 
 ---
 
@@ -183,7 +186,7 @@ Masses $m_i$, $w_i = 1/m_i$; $C = l - L$, $\nabla_{\mathbf p_j}C = -\nabla_{\mat
 
 1. **State**: $\mathbf x$, every spring at $l = L$
 2. **Predict**: $\mathbf p = \mathbf x + h\mathbf v + h^2\mathbf g$ (springs stretch, $l > L$)
-3. **Project**, each spring: $\Delta\lambda = -s'C/(w_i + w_j)$, $\Delta\mathbf p_{i,j} = \mp w_{i,j}\Delta\lambda\,\mathbf n$, repeated $n_\text{iter}$ times ($\Delta l = -s'C$, split $w_i : w_j$)
+3. **Project**, each spring: $\lambda = -s'C/(w_i + w_j)$, $\Delta\mathbf p_{i,j} = \mp w_{i,j}\lambda\,\mathbf n$, repeated $n_\text{iter}$ times ($\Delta l = -s'C$, split $w_i : w_j$)
 4. **Update**: $\mathbf v \leftarrow (\mathbf p - \mathbf x)/h,\ \mathbf x \leftarrow \mathbf p$
 
 - Ends move $\propto w_i$: **the lighter end moves more**
@@ -191,6 +194,28 @@ Masses $m_i$, $w_i = 1/m_i$; $C = l - L$, $\nabla_{\mathbf p_j}C = -\nabla_{\mat
 - $s' = 1-(1-s)^{1/n}$ ⇒ $1-(1-s')^n = s$: **iteration count cancels**
 - $s$ has no $k$, no $h$ ⇒ **not physical**, still depends on $h$
 - **Rarely diverges**
+
+### PBD: one substep on a 2D beam
+
+Each frame is one spring projection (Gauss–Seidel, red: current spring).
+
+<img src="img/pbd.gif" width="320">
+
+### PBD general form
+
+Only the constraints $\mathbf C(\mathbf p) = \mathbf 0$ (no inertia, no stiffness); each step moves along the mass-weighted gradient:
+
+$$\Delta\mathbf p = \mathbf M^{-1}\nabla\mathbf C^\top\boldsymbol\lambda$$
+
+**First-order Taylor** $\mathbf C(\mathbf p + \Delta\mathbf p) \approx \mathbf C(\mathbf p) + \nabla\mathbf C\,\Delta\mathbf p = \mathbf 0$ ⇒ linear system:
+
+$$\nabla\mathbf C\,\mathbf M^{-1}\nabla\mathbf C^\top\boldsymbol\lambda = -\mathbf C(\mathbf p)$$
+
+Solved **one constraint at a time**, scaled by $s'$ (Gauss–Seidel):
+
+$$\lambda_j = \frac{-s'\,C_j(\mathbf p)}{\sum_i w_i\lVert\nabla_{\mathbf p_i}C_j\rVert^2},\qquad \Delta\mathbf p_i = w_i\nabla_{\mathbf p_i}C_j\,\lambda_j$$
+
+Spring: $\nabla_{\mathbf p_j}C = -\nabla_{\mathbf p_i}C = \mathbf n$ ⇒ $\lambda = -s'C/(w_i + w_j)$, the mass-spring update.
 
 ### Common constraints
 
@@ -217,8 +242,8 @@ repeat n_iter times:
     for each spring (i, j):
         d = x̃_j - x̃_i;  l = |d|;  n = d / l
         C = l - L
-        Δλ = -s'·C / (w_i + w_j)
-        x̃_i -= w_i·Δλ·n;  x̃_j += w_j·Δλ·n
+        λ = -s'·C / (w_i + w_j)
+        x̃_i -= w_i·λ·n;  x̃_j += w_j·λ·n
 
 v = (x̃ - x)/h;  x = x̃
 ```
@@ -266,24 +291,24 @@ $\tilde\alpha \to 0$ ⇒ $C_s = 0$ (hard); no term is multiplied by $k$ ⇒ **st
 
 - Approximation $\mathbf g \approx 0$: **solve per spring** instead of one big system
   - $\mathbf g = 0$ at start ($\mathbf p = \tilde{\mathbf x}$, $\lambda = 0$); $\mathbf n$ rotates only slightly ⇒ $\mathbf g$ stays small
-- Linearize $c_s$ for spring $s = (i,j)$ with $\Delta\mathbf p_i = -w_i\mathbf n\Delta\lambda$, $\Delta\mathbf p_j = w_j\mathbf n\Delta\lambda$:
+- Linearize $c_s$ for spring $s = (i,j)$ with $\Delta\mathbf p_i = -w_i\mathbf n\Delta\lambda_s$, $\Delta\mathbf p_j = w_j\mathbf n\Delta\lambda_s$:
 
-$$\Delta\lambda = \frac{-C_s(\mathbf p) - \tilde\alpha\lambda_s}{w_i + w_j + \tilde\alpha},\qquad \lambda_s \leftarrow \lambda_s + \Delta\lambda$$
+$$\Delta\lambda_s = \frac{-C_s(\mathbf p) - \tilde\alpha\lambda_s}{w_i + w_j + \tilde\alpha},\qquad \lambda_s \leftarrow \lambda_s + \Delta\lambda_s$$
 
 - Springs one at a time, each using the updated $\mathbf p$ ⇒ **Gauss–Seidel-like**
 - Check: 1D ($\mathbf n$ fixed) ⇒ $\mathbf g = 0$ exactly, **matches implicit Euler**
 
-### One substep on a stretched 3×3 grid
+### XPBD: one substep on a 2D beam
 
-Each frame is one spring projection (Gauss–Seidel). Violet: exact implicit Euler, teal: XPBD. Right: distance to the exact solution. The plateau appears because XPBD drops the residual $\mathbf g$, so it stops near $\mathbf x^*$.
+Left: implicit Euler (Newton), one global linear solve per iteration. Right: XPBD, one spring at a time (red: current spring).
 
-<img src="img/xpbd_grid.gif" width="560">
+<img src="img/implicit_vs_xpbd.gif" width="620">
 
 ### XPBD vs PBD
 
 | | PBD | XPBD |
 |---|---|---|
-| Update | $\Delta\lambda = \dfrac{-s'C}{w_i + w_j}$ | $\Delta\lambda = \dfrac{-C - \tilde\alpha\lambda}{w_i + w_j + \tilde\alpha}$ |
+| Update | $\lambda = \dfrac{-s'C}{w_i + w_j}$ | $\Delta\lambda = \dfrac{-C - \tilde\alpha\lambda}{w_i + w_j + \tilde\alpha}$ |
 | Parameter | $s$: **no** $k$, **no** $h$ | $\tilde\alpha = 1/(kh^2)$: $k$ and $h$ **enter directly** |
 | Converges to | all sweeps remove a fraction $s$ of $C$ (with $s'$) | $C + \tilde\alpha\lambda = 0$ (force ↔ inertia) |
 | Stiffness | **depends on** $h$ | set by $k$; $\tilde\alpha \to 0$ ⇒ PBD with $s = 1$ |
@@ -350,14 +375,35 @@ SoftBodySim: volumetric soft body (tet mesh) with XPBD.
 
 ---
 
-## 6. Summary
+## 6. Advanced Topics
+
+### Advanced energy models
+
+- Continuum (FEM): deformation gradient $\mathbf F = \partial\mathbf x/\partial\mathbf X$
+- Energy density $\Psi(\mathbf F)$ per element: $U = \sum_e V_e\,\Psi(\mathbf F_e)$
+- **StVK** (St. Venant–Kirchhoff)
+  - $\mathbf E = \tfrac12(\mathbf F^\top\mathbf F - \mathbf I),\quad \Psi = \mu\lVert\mathbf E\rVert_F^2 + \tfrac{\lambda}{2}(\operatorname{tr}\mathbf E)^2$
+  - Sifakis & Barbič. FEM simulation of 3D deformable solids. SIGGRAPH Course 2012
+- **Neo-Hookean**
+  - $J = \det\mathbf F,\quad \Psi = \tfrac{\mu}{2}(\operatorname{tr}(\mathbf F^\top\mathbf F) - 3) - \mu\ln J + \tfrac{\lambda}{2}(\ln J)^2$
+  - Smith, de Goes, Kim. Stable Neo-Hookean flesh simulation. ACM TOG 2018
+  - Macklin, Müller. A constraint-based formulation of stable Neo-Hookean materials. MIG 2021
+
+### Advanced solvers
+
+- **Projective Dynamics**: Bouaziz et al. SIGGRAPH 2014
+- **Vertex Block Descent (VBD)**: Chen et al. SIGGRAPH 2024
+
+---
+
+## 7. Summary
 
 | Method | Update | Stability | Stiffness |
 |---|---|---|---|
 | Explicit Euler | $z_{n+1} = z_n + h\,\dot z_n$ | severe limit on $h$ | physical ($k$) |
 | RK4 | $z_{n+1} = z_n + \frac h6(k_1 + 2k_2 + 2k_3 + k_4)$ | limit on $h$ | physical ($k$) |
 | Implicit Euler | $z_{n+1} = z_n + h\,\dot z_{n+1}$ | unconditional | physical ($k$), global solve |
-| PBD | $\Delta\lambda = \frac{-s'C}{w_i + w_j}$ | rarely diverges | non-physical ($s$), depends on $h$ |
+| PBD | $\lambda = \frac{-s'C}{w_i + w_j}$ | rarely diverges | non-physical ($s$), depends on $h$ |
 | XPBD | $\Delta\lambda = \frac{-C - \tilde\alpha\lambda}{w_i + w_j + \tilde\alpha}$ | rarely diverges | physical ($\tilde\alpha = 1/(kh^2)$), local solves |
 
 ## References
@@ -366,3 +412,8 @@ SoftBodySim: volumetric soft body (tet mesh) with XPBD.
 - M. Müller, B. Heidelberger, M. Hennix, J. Ratcliff. Position based dynamics. JVCIR 18(2), 2007.
 - J. Bender, M. Müller, M. A. Otaduy, M. Teschner, M. Macklin. A survey on position-based simulation methods in computer graphics. CGF 33(6), 2014.
 - M. Macklin, M. Müller, N. Chentanez. XPBD: Position-based simulation of compliant constrained dynamics. MIG 2016.
+- E. Sifakis, J. Barbič. FEM simulation of 3D deformable solids: a practitioner's guide to theory, discretization and model reduction. SIGGRAPH Course 2012.
+- B. Smith, F. de Goes, T. Kim. Stable Neo-Hookean flesh simulation. ACM TOG 37(2), 2018.
+- M. Macklin, M. Müller. A constraint-based formulation of stable Neo-Hookean materials. MIG 2021.
+- S. Bouaziz, S. Martin, T. Liu, L. Kavan, M. Pauly. Projective dynamics: fusing constraint projections for fast simulation. ACM TOG 33(4), 2014.
+- A. H. Chen, Z. Liu, Y. Yang, C. Yuksel. Vertex block descent. ACM TOG 43(4), 2024.
